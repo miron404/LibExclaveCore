@@ -81,26 +81,28 @@ type Tun2ray struct {
 }
 
 type TunConfig struct {
-	FileDescriptor      int32
-	Protect             bool
-	Protector           Protector
-	MTU                 int32
-	V2Ray               *V2RayInstance
-	Addr4               string
-	Addr6               string
-	Dns4                string
-	Dns6                string
-	EnableIPv6          bool
-	Implementation      int32
-	FakeDNS             bool
-	Sniffing            bool
-	OverrideDestination bool
-	Debug               bool
-	DumpUID             bool
-	TrafficStats        bool
-	PCap                bool
-	ProtectPath         string
-	DiscardICMP         bool
+	FileDescriptor            int32
+	Protect                   bool
+	Protector                 Protector
+	MTU                       int32
+	V2Ray                     *V2RayInstance
+	Addr4                     string
+	Addr6                     string
+	Dns4                      string
+	Dns6                      string
+	EnableIPv6                bool
+	LocalTCPKeepaliveIdle     int32
+	LocalTCPKeepaliveInterval int32
+	Implementation            int32
+	FakeDNS                   bool
+	Sniffing                  bool
+	OverrideDestination       bool
+	Debug                     bool
+	DumpUID                   bool
+	TrafficStats              bool
+	PCap                      bool
+	ProtectPath               string
+	DiscardICMP               bool
 
 	DiscardIPv6BasedOnNetwork bool
 
@@ -168,7 +170,7 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 		}
 		t.dev, err = gvisor.New(config.FileDescriptor, config.MTU, t, pcapFile, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
 	case common.TunImplementationSystem:
-		t.dev, err = nat.New(config.FileDescriptor, config.MTU, t, t.addr4, t.addr6, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
+		t.dev, err = nat.NewWithTCPKeepalive(config.FileDescriptor, config.MTU, t, t.addr4, t.addr6, config.EnableIPv6, config.DiscardICMP, discardIPv6Func, config.LocalTCPKeepaliveIdle, config.LocalTCPKeepaliveInterval)
 	}
 	if err != nil {
 		return nil, err

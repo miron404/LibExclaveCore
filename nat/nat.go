@@ -48,6 +48,12 @@ type SystemTun struct {
 }
 
 func New(dev, mtu int32, handler tun.Handler, addr4, addr6 netip.Addr, enableIPv6, discardICMP bool, discardIPv6 func() bool) (*SystemTun, error) {
+	return NewWithTCPKeepalive(dev, mtu, handler, addr4, addr6, enableIPv6, discardICMP, discardIPv6, 0, 0)
+}
+
+// NewWithTCPKeepalive accepts idle and retry times in seconds. Zero selects
+// the default for callers using a zero-valued TunConfig.
+func NewWithTCPKeepalive(dev, mtu int32, handler tun.Handler, addr4, addr6 netip.Addr, enableIPv6, discardICMP bool, discardIPv6 func() bool, idle, interval int32) (*SystemTun, error) {
 	t := &SystemTun{
 		dev:         dev,
 		mtu:         mtu,
@@ -58,7 +64,7 @@ func New(dev, mtu int32, handler tun.Handler, addr4, addr6 netip.Addr, enableIPv
 		discardIPv6: discardIPv6,
 		discardICMP: discardICMP,
 	}
-	tcpForwarder, err := newTCPForwarder(t)
+	tcpForwarder, err := newTCPForwarder(t, idle, interval)
 	if err != nil {
 		return nil, err
 	}

@@ -42,19 +42,11 @@ type tcpForwarder struct {
 	cancel    context.CancelFunc
 }
 
-func newTCPForwarder(tun *SystemTun) (*tcpForwarder, error) {
+func newTCPForwarder(tun *SystemTun, idle, interval int32) (*tcpForwarder, error) {
 	if !tun.addr4.Next().IsValid() || !tun.addr6.Next().IsValid() {
 		return nil, newError("tun cidr not large enough")
 	}
-	listenerConfig := &net.ListenConfig{}
-	listenerConfig.SetMultipathTCP(false)
-	network := "tcp"
-	if !tun.enableIPv6 {
-		network = "tcp4"
-	}
-	// IDK why but listening on 0.0.0.0 or :: rather than tun.addr4 or tun.addr6 fixes https://github.com/ExclaveNetwork/Exclave/issues/427.
-	// See also https://github.com/Kr328/tun2socket/blob/dddbfaa28112d4eb1ab6a9ce0435d7f602da20d8/nat/nat.go#L20.
-	listener, err := listenerConfig.Listen(context.Background(), network, ":0")
+	listener, err := listenLocalTCP(tun.enableIPv6, idle, interval)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +66,30 @@ func newTCPForwarder(tun *SystemTun) (*tcpForwarder, error) {
 	}
 	go tcpForwarder.dispatchLoop(listener)
 	return tcpForwarder, nil
+}
+
+func listenLocalTCP(enableIPv6 bool, idle, interval int32) (net.Listener, error) {
+	if idle == 0 {
+		idle = 75
+	}
+	if interval == 0 {
+		interval = 15
+	}
+	if idle < 15 || idle > 240 || interval < 5 || interval > 120 {
+		return nil, newError("invalid local TCP keepalive: idle must be 15–240 s and interval 5–120 s")
+	}
+	// A zero Count retains the Go listener's previous default.
+	listenerConfig := net.ListenConfig{KeepAliveConfig: net.KeepAliveConfig{
+		Enable: true, Idle: time.Duration(idle) * time.Second, Interval: time.Duration(interval) * time.Second,
+	}}
+	listenerConfig.SetMultipathTCP(false)
+	network := "tcp"
+	if !enableIPv6 {
+		network = "tcp4"
+	}
+	// IDK why but listening on 0.0.0.0 or :: rather than tun.addr4 or tun.addr6 fixes https://github.com/ExclaveNetwork/Exclave/issues/427.
+	// See also https://github.com/Kr328/tun2socket/blob/dddbfaa28112d4eb1ab6a9ce0435d7f602da20d8/nat/nat.go#L20.
+	return listenerConfig.Listen(context.Background(), network, ":0")
 }
 
 func (t *tcpForwarder) dispatch(listener net.Listener) error {
