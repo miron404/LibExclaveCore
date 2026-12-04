@@ -21,6 +21,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"time"
 
 	"github.com/exclavenetwork/exclave-core/v5/common/errors"
 	v2rayNet "github.com/exclavenetwork/exclave-core/v5/common/net"
@@ -156,8 +157,24 @@ func (dialer protectedDialer) dial(ctx context.Context, src v2rayNet.Address, de
 	default:
 		conn, err := net.FileConn(file)
 		if err != nil {
-			unix.Close(fd)
 			return nil, err
+		}
+		// FileConn applies Go's defaults even when sockopt ran before connect.
+		// Reapply only explicitly positive fields, leaving the other Go defaults
+		// (including the probe count) as they were on this protected-dialer path.
+		idle, interval := sockopt.GetTcpKeepAliveIdle(), sockopt.GetTcpKeepAliveInterval()
+		if idle > 0 || interval > 0 {
+			config := net.KeepAliveConfig{Enable: true, Idle: -1, Interval: -1, Count: -1}
+			if idle > 0 {
+				config.Idle = time.Duration(idle) * time.Second
+			}
+			if interval > 0 {
+				config.Interval = time.Duration(interval) * time.Second
+			}
+			if err := conn.(*net.TCPConn).SetKeepAliveConfig(config); err != nil {
+				conn.Close()
+				return nil, err
+			}
 		}
 		return conn, nil
 	}

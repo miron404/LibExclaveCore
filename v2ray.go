@@ -162,7 +162,20 @@ func (instance *V2RayInstance) WithAlternativeSystemDialer(protectPath string) {
 	}
 }
 
+// LoadConfig preserves the default policy for existing mobile callers.
 func (instance *V2RayInstance) LoadConfig(content string) error {
+	return instance.loadConfig(context.Background(), content)
+}
+
+func (instance *V2RayInstance) LoadConfigWithTCPKeepalive(content string, idle, interval int32) error {
+	policy, err := internet.NewTCPKeepalivePolicy(idle, interval)
+	if err != nil {
+		return err
+	}
+	return instance.loadConfig(policy.WithContext(context.Background()), content)
+}
+
+func (instance *V2RayInstance) loadConfig(ctx context.Context, content string) error {
 	if instance.closed {
 		return errors.New("instance closed")
 	}
@@ -173,7 +186,7 @@ func (instance *V2RayInstance) LoadConfig(content string) error {
 	if err != nil {
 		return err
 	}
-	instance.core, err = core.New(config)
+	instance.core, err = core.NewWithContext(ctx, config)
 	if err != nil {
 		return err
 	}
