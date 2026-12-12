@@ -1,3 +1,5 @@
+//go:build linux
+
 /*
 Copyright (C) 2021 by nekohasekai <contact-sagernet@sekai.icu>
 
@@ -85,6 +87,7 @@ func (t *SystemTun) processIPv4UDP(cache *buf.Buffer, ipHdr header.IPv4, hdr hea
 		pkt := stack.NewPacketBuffer(stack.PacketBufferOptions{
 			Payload: payload,
 		})
+		defer pkt.DecRef()
 		if err := t.writeRawPacket(pkt); err != nil {
 			return 0, errors.New(err.String())
 		}
@@ -146,6 +149,7 @@ func (t *SystemTun) processIPv6UDP(cache *buf.Buffer, ipHdr header.IPv6, hdr hea
 		pkt := stack.NewPacketBuffer(stack.PacketBufferOptions{
 			Payload: payload,
 		})
+		defer pkt.DecRef()
 		if err := t.writeRawPacket(pkt); err != nil {
 			return 0, errors.New(err.String())
 		}
